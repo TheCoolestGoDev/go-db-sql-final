@@ -33,8 +33,6 @@ func (s ParcelStore) Add(p Parcel) (int, error) {
 func (s ParcelStore) Get(number int) (Parcel, error) {
 	// реализуйте чтение строки по заданному number
 	// здесь из таблицы должна вернуться только одна строка
-
-	defer s.db.Close()
 	// заполните объект Parcel данными из таблицы
 	row := s.db.QueryRow("SELECT Number, Client, Status, Address, Created_at from parcel WHERE Number = ?", number)
 	p := Parcel{}
@@ -50,23 +48,23 @@ func (s ParcelStore) GetByClient(client int) ([]Parcel, error) {
 	// реализуйте чтение строк из таблицы parcel по заданному client
 	// здесь из таблицы может вернуться несколько строк
 	// заполните срез Parcel данными из таблицы
-	row, err := s.db.Query("SELECT Number,Client,Status,Address,Created_at FROM parcel WHERE Client = ?", client)
+	rows, err := s.db.Query("SELECT Number,Client,Status,Address,Created_at FROM parcel WHERE Client = ?", client)
 	if err != nil {
 		fmt.Println(err)
-		return []Parcel{}, err
+		return nil, err
 	}
-	defer row.Close()
+	defer rows.Close()
 	var res []Parcel
-	for row.Next() {
+	for rows.Next() {
 		p := Parcel{}
-		err = row.Scan(&p.Number, &p.Client, &p.Status, &p.Address, &p.CreatedAt)
+		err = rows.Scan(&p.Number, &p.Client, &p.Status, &p.Address, &p.CreatedAt)
 		if err != nil {
 			fmt.Println(err)
 			return nil, err
 		}
 		res = append(res, p)
 	}
-	if err = row.Err(); err != nil {
+	if err = rows.Err(); err != nil {
 		fmt.Println(err)
 		return nil, err
 	}
@@ -75,13 +73,7 @@ func (s ParcelStore) GetByClient(client int) ([]Parcel, error) {
 
 func (s ParcelStore) SetStatus(number int, status string) error {
 	// реализуйте обновление статуса в таблице parcel
-	db, err := sql.Open("sqlite", "tracker.db")
-	if err != nil {
-		fmt.Println(err)
-		return err
-	}
-	defer db.Close()
-	_, err = db.Exec("UPDATE parcel set status = ? WHERE Number= ?", status, number)
+	_, err := s.db.Exec("UPDATE parcel set status = ? WHERE Number= ?", status, number)
 	if err != nil {
 		fmt.Println(err)
 		return err
@@ -92,23 +84,7 @@ func (s ParcelStore) SetStatus(number int, status string) error {
 func (s ParcelStore) SetAddress(number int, address string) error {
 	// реализуйте обновление адреса в таблице parcel
 	// менять адрес можно только если значение статуса registered
-	db, err := sql.Open("sqlite", "tracker.db")
-	if err != nil {
-		fmt.Println(err)
-		return err
-	}
-	defer db.Close()
-	row := db.QueryRow("SELECT Status from parcel WHERE Number = ?", number)
-	var orderStatus string
-	err = row.Scan(&orderStatus)
-	if err != nil {
-		fmt.Println(err)
-		return err
-	}
-	if orderStatus != ParcelStatusRegistered {
-		return fmt.Errorf("нельзя изменить адрес, статус посылки %s", orderStatus)
-	}
-	_, err = db.Exec("UPDATE parcel set Address = ? WHERE Number = ?", address, number)
+	_, err := s.db.Exec("UPDATE parcel set Address = ? WHERE Number = ? AND Status = 'registered'", address, number)
 	if err != nil {
 		fmt.Println(err)
 		return err
@@ -119,23 +95,7 @@ func (s ParcelStore) SetAddress(number int, address string) error {
 func (s ParcelStore) Delete(number int) error {
 	// реализуйте удаление строки из таблицы parcel
 	// удалять строку можно только если значение статуса registered
-	db, err := sql.Open("sqlite", "tracker.db")
-	if err != nil {
-		fmt.Println(err)
-		return err
-	}
-	defer db.Close()
-	row := db.QueryRow("SELECT Status from parcel WHERE Number = ?", number)
-	var orderStatus string
-	err = row.Scan(&orderStatus)
-	if err != nil {
-		fmt.Println(err)
-		return err
-	}
-	if orderStatus != ParcelStatusRegistered {
-		return fmt.Errorf("нельзя изменить адрес, статус посылки %s", orderStatus)
-	}
-	_, err = db.Exec("DELETE from parcel WHERE Number = ?", number)
+	_, err := s.db.Exec("DELETE from parcel WHERE Number = ? AND Status = 'registered'", number)
 	if err != nil {
 		fmt.Println(err)
 		return err
